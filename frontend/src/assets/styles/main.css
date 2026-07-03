@@ -1,0 +1,29 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.app {
+}
+
+.app__header {
+  padding: 1rem;
+  border-bottom: 1px solid #ddd;
+}
+
+.app__title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.app__main {
+  padding: 1rem;
+}
+
+.app__placeholder {
+  color: #666;
+}

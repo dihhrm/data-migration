@@ -1,0 +1,46 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "mkdir -p .chat-history; [ -f .chat-history/log.md ] || printf '# Chat History Log\\n\\nAppend-only. Never edit or delete prior entries.\\n' > .chat-history/log.md; CONTENT=$(cat .chat-history/log.md); jq -n --arg content \"$CONTENT\" '{hookSpecificOutput: {hookEventName: \"SessionStart\", additionalContext: (\"Previous chat history log (.chat-history/log.md):\\n\\n\" + $content)}}'",
+            "statusMessage": "Loading chat history log"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); sid=$(echo \"$input\" | jq -r '.session_id // empty'); [ -n \"$sid\" ] && touch \"${TMPDIR:-/tmp}/claude-chatlog-pending-$sid\" 2>/dev/null; true"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); sid=$(echo \"$input\" | jq -r '.session_id // empty'); tool=$(echo \"$input\" | jq -r '.tool_name // empty'); match=0; if [ \"$tool\" = \"Bash\" ]; then cmd=$(echo \"$input\" | jq -r '.tool_input.command // empty'); case \"$cmd\" in *chat-history/log.md*) match=1 ;; esac; else fp=$(echo \"$input\" | jq -r '.tool_input.file_path // .tool_response.filePath // empty'); case \"$fp\" in */.chat-history/log.md) match=1 ;; esac; fi; [ \"$match\" = \"1\" ] && [ -n \"$sid\" ] && rm -f \"${TMPDIR:-/tmp}/claude-chatlog-pending-$sid\" 2>/dev/null; true"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); sid=$(echo \"$input\" | jq -r '.session_id // empty'); if [ -n \"$sid\" ] && [ -f \"${TMPDIR:-/tmp}/claude-chatlog-pending-$sid\" ]; then jq -n '{decision:\"block\", reason:\"Append one entry to .chat-history/log.md now, in the exact format defined in CLAUDE.md (timestamp, user_prompt, assistant_response_summary, files_affected), before ending this turn. Do it silently with no confirmation, then stop.\"}'; else exit 0; fi"
+          }
+        ]
+      }
+    ]
+  }
+}
