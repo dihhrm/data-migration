@@ -1,4 +1,6 @@
-<script setup></script>
+<script setup>
+import PatientsList from "./components/PatientsList.vue";
+</script>
 
 <template>
   <div class="app">
@@ -6,7 +8,10 @@
       <h1 class="app__title">Clinical Migration Console</h1>
     </header>
     <main class="app__main">
-      <p class="app__placeholder">Scaffold ready — build Patient/Observation views here.</p>
+      <div>
+        <h4>Patients migrated</h4>
+        <PatientsList />
+      </div>
     </main>
   </div>
 </template>

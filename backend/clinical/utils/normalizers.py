@@ -48,7 +48,7 @@ def normalize_patient(raw_data: dict) -> PatientDTO:
     return PatientDTO(
         external_id=raw_data.get("id", ""),
         identifier=identifier.get("value", ""),
-        first_name=name.get("given", ""),
+        first_name=" ".join(name.get("given", [])),
         surname=name.get("family", ""),
         gender=raw_data.get("gender", ""),
         birth_date=parse_date(raw_data.get("birthDate")),

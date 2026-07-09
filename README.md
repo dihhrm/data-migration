@@ -2,16 +2,32 @@
 
 Decoupled client/server scaffold: a Django REST Framework API (`backend/`, SQLite) and a Vue 3 app (`frontend/`, plain CSS/BEM, no UI framework, no store, `fetch` for API calls). See `Plan.md` for the underlying migration design.
 
+## How it works
+
+1. `FHIRClient` fetches `Patient`/`Observation` resources from the public HAPI FHIR R4 sandbox (`https://hapi.fhir.org/baseR4`), with retry/backoff via `tenacity`.
+2. `normalizers.py` maps each raw FHIR resource into a `PatientDTO`/`ObservationDTO`, flattening the FHIR-specific shape into the internal schema.
+3. `run_migration()` persists patients and observations idempotently (`update_or_create` by `external_id`), wrapped in a `transaction.atomic()` per patient, and writes a run summary to `backend/logs/migration_logs.json`.
+4. The Django REST Framework API exposes the migrated data read/write at `/api/patients/` and `/api/observations/`.
+5. The Vue frontend lists migrated patients and observations.
+
 ## Setup
 
 All commands run from the repository root via the `Makefile`:
 
-| Command               | Description                                                                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `make run`            | Installs `uv` (if missing), creates/activates the backend venv, installs dependencies, and runs both the Django and Vue dev servers |
-| `make makemigrations` | Creates Django migrations for the `clinical` app                                                                                    |
-| `make migrate`        | Applies Django migrations to the SQLite database                                                                                    |
-| `make api`            | Opens the REST Framework API docs (Swagger UI) in your browser                                                                      |
+| Command                 | Description                                                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `make run`               | Installs `uv` (if missing), creates/activates the backend venv, installs dependencies, and runs both the Django and Vue dev servers |
+| `make makemigrations`    | Creates Django migrations for the `clinical` app                                                                                     |
+| `make migrate`           | Applies Django migrations to the SQLite database                                                                                     |
+| `make process-migration` | Runs the FHIR → internal schema migration (fetches Patient/Observation from the sandbox and persists them locally)                  |
+| `make run-tests`         | Runs the backend test suite (`pytest`, unit + integration)                                                                           |
+| `make api`               | Opens the REST Framework API docs (Swagger UI) in your browser                                                                       |
+
+Once both dev servers are running (`make run`):
+- Backend: `http://localhost:8000` (API docs at `http://localhost:8000/api/docs/`)
+- Frontend: `http://localhost:5173`
+
+Typical first run: `make run` (in one terminal, leave it running) → `make migrate` → `make process-migration` (in another terminal) → open `http://localhost:5173`.
 
 Prerequisites: Python 3.11+, Node.js 18+, `curl`.
 
@@ -27,24 +43,24 @@ I chose to persist every prompt submitted to the AI throughout the development p
 
 Due to the 3-hour time limit, I prioritized the understanding, setting up the project structure, scaffolding, prompts sctructure.
 
+### Known Limitations
+
+Given the 3-hour scope, a few conscious simplifications were made and also in conformation with the Plan.md scope:
+
+- **FHIR pagination not implemented**: `FHIRClient.get_patients()`/`get_observations()` fetch a single page per call. The HAPI sandbox paginates results via `Bundle.link[relation=next]`, so the current migration only processes the first page of each resource type, not the full ~50k dataset. Following `next` links in a loop is the immediate next step.
+- **No post-migration reconciliation**: the JSON log file (`backend/logs/migration_logs.json`) records counts as instrumentation, but nothing currently compares the migrated count against the source (`GET /Patient?_summary=count`) or spot-checks field values.
+- **UI has an minimal style implementation.**
+- **Internal REST API has no pagination**: for demo purpose I do not implemented pagination on internal api, but `/api/patients/` returning all ~50k rows unpaginated would not scale to the real target volume.
+
 If I had more time, What I'd do next will be:
 
-1. Implement fetching workflow from FHIR API.
-   [x] Retrieve patients from the FHIR API.
-   [x] Retrieve observations for each patient.
-   [x] Handle retries using tenacity and handling errors.
-   [x] Implement the layer (serializer/normalization) for mapping the data from legacy to our new shape correctly after get the response data.
-   [x] Use DTOs for help structing the Data correctly.
-2. Functions to update and create patients
-   [x] Create the logic to create or update patients.
-   [x] Create observations linked to their corresponding patients.
-   [x] Use idempotency based on the external identifiers to avoid duplicate resources.
-   [x] Store them in a method using transaction.atomic as described at Plan.md insider create_or_update method
-   [x] Store processed data in JSON log file using a hook after save the records, and dealing with fails.
-     [x] Add integration tests using mocked HTTP.
-     [x] Add unit tests to validate the data stored.
-3. API
-   - Create the API to frontend app get our migrated data using simple (No-auth) fetch data.
-   - Fetch the data from the backend in the frontend using the fetch for simplicity, handling errors in the response object.
-   - Create the <ul> list to show the patients with their associated observations.
+1. **FHIR fetch robustness**
+   - [ ] Follow `Bundle.link[relation=next]` to paginate through all Patient/Observation pages instead of fetching only the first page.
+   - [ ] Add more unit tests.
+2. **Data integrity**
+   - [ ] Add a post-migration reconciliation step: compare migrated counts against source counts, spot-check a sample of records with migrated patients.
+3. **Frontend**
+   - [ ] Add pagination so as the API grows to real migration scale the frontend can handle it.
+4. **Internal API**
+   - [ ] Add pagination to `/api/patients/` and `/api/observations/` for real-scale data.
 
