@@ -2,6 +2,7 @@
 
 import requests
 from requests.exceptions import RequestException
+from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 
 
 class FHIRClient:
@@ -9,19 +10,28 @@ class FHIRClient:
 
     # It can be extracted to config, but for time purpose I keep it simple. #TODO
 
-    BASE_URL = "https://hapi.fhir.org/baseR4/"
+    BASE_URL = "https://hapi.fhir.org/baseR4"
 
-    def __init__(self, base_url: str):
-
+    def __init__(self, base_url: str | None = None):
         self.base_url = base_url or self.BASE_URL
 
-    def get_patients(self):
-        return self._fetch("GET", "Patient")
+    def get_patients(self, **params):
+        return self._fetch("GET", "Patient", params=params or None)
 
-    def get_observations(self, patient_id: str):
-        pass
+    def get_observations(self, params=None):
+        return self._fetch("GET", "Observation", params=params)
 
-    def _fetch(self, action: str, endpoint: str, params: dict | None = None):
+    @retry(
+        stop=stop_after_attempt(5),
+        wait=wait_exponential(multiplier=1, min=1, max=10),
+        reraise=True,
+    )
+    def _fetch(
+        self,
+        action: str,
+        endpoint: str,
+        params: dict | None = None,
+    ):
 
         url = f"{self.base_url}/{endpoint}"
 

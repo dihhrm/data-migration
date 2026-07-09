@@ -23,3 +23,9 @@ api:
 	@if command -v open >/dev/null 2>&1; then open http://localhost:8000/api/docs/; \
 	elif command -v xdg-open >/dev/null 2>&1; then xdg-open http://localhost:8000/api/docs/; \
 	else echo "Open http://localhost:8000/api/docs/ in your browser"; fi
+
+process-migration:
+	cd $(BACKEND_DIR) && . .venv/bin/activate && python manage.py process_migration
+
+run-tests:
+	cd $(BACKEND_DIR) && . .venv/bin/activate && pytest
