@@ -40,7 +40,7 @@ If I had more time, What I'd do next will be:
    [x] Create observations linked to their corresponding patients.
    [x] Use idempotency based on the external identifiers to avoid duplicate resources.
    [x] Store them in a method using transaction.atomic as described at Plan.md insider create_or_update method
-   - Store processed data in JSON log file using a hook after save the records, and dealing with fails.
+   [x] Store processed data in JSON log file using a hook after save the records, and dealing with fails.
      [x] Add integration tests using mocked HTTP.
      [x] Add unit tests to validate the data stored.
 3. API
